@@ -1,0 +1,1149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>National ID Extractor &amp; Photo Viewer</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #161c24;
+      --muted: #5f6c7b;
+      --border: #dfe5ec;
+      --primary: #1a56db;
+      --primary-hover: #1447b8;
+      --success: #0e7a48;
+      --success-bg: #e7f7ef;
+      --danger: #b42318;
+      --danger-bg: #feeceb;
+      --warn: #8a4b00;
+      --warn-bg: #fff5e5;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(16, 24, 40, 0.06);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 18px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    header h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
+    header p { margin: 2px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .badge {
+      background: var(--success-bg);
+      color: var(--success);
+      font-weight: 600;
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 0.7fr;
+      gap: 12px;
+      align-items: end;
+    }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+    label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    input[type="text"], input[type="password"], select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus { outline: 2px solid #b5cdfa; border-color: var(--primary); }
+    .key-row { display: flex; gap: 6px; }
+    .key-row input { flex: 1; }
+    .checkbox-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .checkbox-row label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; cursor: pointer; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .dropzone {
+      border: 2px dashed #b9c5d4;
+      border-radius: 10px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      background: #fafbfd;
+    }
+    .dropzone.dragover { border-color: var(--primary); background: #eff4ff; }
+    .dropzone strong { color: var(--primary); }
+    .dropzone small { display: block; margin-top: 5px; color: var(--muted); }
+    .hidden { display: none !important; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 14px;
+    }
+    button.btn, a.btn {
+      display: inline-block;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.btn:hover:not(:disabled), a.btn:hover { background: #f2f4f7; }
+    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.btn-success { background: var(--success); border-color: var(--success); color: #fff; }
+    button.btn-success:hover:not(:disabled) { background: #0a633a; }
+    .alert {
+      border-radius: 8px;
+      padding: 10px 13px;
+      font-size: 0.86rem;
+      margin-top: 12px;
+      border: 1px solid transparent;
+    }
+    .alert-warn { background: var(--warn-bg); color: var(--warn); border-color: #f6d59e; }
+    .alert-err { background: var(--danger-bg); color: var(--danger); border-color: #f5b9b5; }
+    .alert-info { background: #eef4ff; color: #194185; border-color: #c7d9fc; }
+    .progress-wrap { margin-top: 14px; }
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: #e5eaf0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.2s ease;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .stats strong { color: var(--text); }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 520px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      font-weight: 700;
+      z-index: 1;
+    }
+    .thumb {
+      width: 60px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      background: #eef2f6;
+      display: block;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .gallery-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      cursor: zoom-in;
+      transition: transform 0.12s, box-shadow 0.12s;
+    }
+    .gallery-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .gallery-card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      display: block;
+      background: #eef2f6;
+    }
+    .gallery-card .gmeta {
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+    .gallery-card .gmeta strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gallery-card .gmeta span { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.76rem; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .pill-DONE { background: var(--success-bg); color: var(--success); }
+    .pill-ERROR { background: var(--danger-bg); color: var(--danger); }
+    .pill-SKIPPED, .pill-NO_LINK { background: var(--warn-bg); color: var(--warn); }
+    .pill-PENDING, .pill-PROCESSING { background: #eef2f6; color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.82rem; }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 24, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+    .lightbox-box {
+      background: var(--surface);
+      border-radius: 12px;
+      max-width: 980px;
+      width: 100%;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+    .lightbox-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .lightbox-meta { font-size: 0.86rem; color: var(--muted); }
+    .lightbox-meta strong { color: var(--text); }
+    .lightbox-body {
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 360px;
+      max-height: 70vh;
+      overflow: auto;
+      padding: 12px;
+    }
+    .lightbox-body img {
+      max-width: 100%;
+      max-height: 66vh;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+    .lightbox-body iframe {
+      width: 100%;
+      height: 64vh;
+      border: 0;
+      border-radius: 6px;
+      background: #fff;
+    }
+    .lightbox-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>National ID Extractor &amp; Photo Viewer</h1>
+        <p>Extract <strong>Name</strong>, <strong>National ID</strong>, <strong>Date of Birth</strong>, and <strong>EXIF GPS</strong> — and browse/zoom every photo in your browser.</p>
+      </div>
+      <span class="badge">100% Client-Side · Zero Server Storage</span>
+    </header>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label for="apiKey">Your Gemini API Key</label>
+          <div class="key-row">
+            <input id="apiKey" type="password" placeholder="Paste your Gemini API key (stays in your browser only)" autocomplete="off" />
+            <button type="button" class="btn" id="toggleKeyBtn">Show</button>
+          </div>
+        </div>
+        <div>
+          <label for="modelSelect">Gemini Model</label>
+          <select id="modelSelect">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest / Lowest Cost)</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash (Higher Accuracy)</option>
+            <option value="gemini-helium">gemini-helium (Latest Fast Tier)</option>
+          </select>
+        </div>
+        <div>
+          <label for="concurrencySelect">Parallel Requests</label>
+          <select id="concurrencySelect">
+            <option value="1">1 (Free-tier safe)</option>
+            <option value="2">2 (Balanced)</option>
+            <option value="3">3 (Faster / Paid tier)</option>
+          </select>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <label><input type="checkbox" id="includeGps" checked /> Extract EXIF GPS (latitude / longitude)</label>
+        <label><input type="checkbox" id="rememberKey" /> Remember API key in this browser only</label>
+      </div>
+      <div class="alert alert-info">
+        Privacy: Everything runs directly in your browser. Your photos, Excel/CSV files, and API key are never uploaded to any third-party server — only directly to Google's Gemini API when you click Start. Get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="photos">1. Local Photos (Extract + View Pictures)</button>
+      <button type="button" class="tab-btn" data-tab="sheet">2. Excel / CSV Drive Links (View Pictures + Preview)</button>
+    </div>
+
+    <!-- Tab 1: Direct Local Photos -->
+    <div class="card" id="tab-photos">
+      <div class="dropzone" id="photoDrop">
+        <strong>Click to choose</strong> or drag &amp; drop ID photos here (<code>.jpg</code>, <code>.png</code>, <code>.webp</code>, <code>.pdf</code>)
+        <small>Select multiple photos at once — works 100% on GitHub Pages with instant thumbnails, zoom viewer, EXIF GPS, and Gemini extraction.</small>
+        <input type="file" id="photoFileInput" accept="image/*,application/pdf" multiple class="hidden" />
+      </div>
+
+      <div id="photoInfo" class="hidden">
+        <div class="controls">
+          <span id="photoMeta" style="font-size:0.9rem;"></span>
+        </div>
+        <div class="controls">
+          <button type="button" class="btn" id="photoTestBtn">Test 1 Photo</button>
+          <button type="button" class="btn btn-primary" id="photoStartBtn">Start / Resume Extraction</button>
+          <button type="button" class="btn" id="photoPauseBtn" disabled>Pause</button>
+          <button type="button" class="btn" id="photoRetryBtn">Retry Errors</button>
+          <button type="button" class="btn btn-success" id="photoDownloadBtn">Download CSV (Excel)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Excel / CSV Drive Link Viewer -->
+    <div class="card hidden" id="tab-sheet">
+      <div class="dropzone" id="sheetDrop">
+        <strong>Click to choose</strong> or drag &amp; drop your <code>.xlsx</code> or <code>.csv</code> file here
+        <small>Parses your Excel/CSV locally in your browser (never uploaded). Shows thumbnails and full-size previews for every Google Drive photo link.</small>
+        <input type="file" id="sheetFileInput" accept=".xlsx,.csv" class="hidden" />
+      </div>
+
+      <div id="sheetInfo" class="hidden">
+        <div class="controls" style="justify-content: space-between;">
+          <div>
+            <strong id="sheetFileName"></strong>
+            <span style="color:var(--muted); font-size:0.86rem;" id="sheetMeta"></span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label for="linkColSelect" style="margin:0;">Drive Link Column:</label>
+            <select id="linkColSelect" style="width:auto; min-width:200px;"></select>
+          </div>
+        </div>
+        <div class="alert alert-warn">
+          <strong>Browser Note:</strong> You can browse and zoom all Drive photo links right here (if you're signed into Google in this browser or links are public). Because browsers block direct cross-origin downloads from Google Drive (CORS), to run <strong>AI extraction</strong> on all Drive links either download the Drive folder and drop the photos into <strong>Tab 1 (Local Photos)</strong>, or use the local server/Apps Script.
+        </div>
+      </div>
+    </div>
+
+    <!-- Results: Table or Gallery View -->
+    <div class="card hidden" id="resultsCard">
+      <div class="progress-wrap" id="progressSection">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="stats" id="statsBar"></div>
+      </div>
+
+      <div class="controls" style="justify-content: space-between; margin-top: 12px;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <label for="filterSelect" style="margin:0;">Show:</label>
+          <select id="filterSelect" style="width:auto;">
+            <option value="ALL">All items</option>
+            <option value="DONE">DONE only</option>
+            <option value="ERROR">ERROR only</option>
+            <option value="PENDING">PENDING only</option>
+          </select>
+          <button type="button" class="btn" id="viewTableBtn">Table View</button>
+          <button type="button" class="btn" id="viewGalleryBtn">Photo Gallery View</button>
+        </div>
+        <span style="color:var(--muted); font-size:0.8rem;" id="capNote"></span>
+      </div>
+
+      <div class="table-wrap" id="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Photo</th>
+              <th>Source</th>
+              <th>Name</th>
+              <th>National ID</th>
+              <th>Date of Birth</th>
+              <th>GPS Latitude</th>
+              <th>GPS Longitude</th>
+              <th>Status</th>
+              <th>Error / Notes</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="gallery-grid hidden" id="galleryGrid"></div>
+    </div>
+
+    <div id="errorBanner" class="alert alert-err hidden"></div>
+  </div>
+
+  <!-- Lightbox Photo Viewer -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-box">
+      <div class="lightbox-head">
+        <div class="lightbox-meta" id="lbMeta"></div>
+        <button type="button" class="btn" id="lbCloseBtn">Close (Esc)</button>
+      </div>
+      <div class="lightbox-body" id="lbBody"></div>
+      <div class="lightbox-foot">
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn" id="lbPrevBtn">&larr; Previous</button>
+          <button type="button" class="btn" id="lbNextBtn">Next &rarr;</button>
+        </div>
+        <a id="lbOpenLink" href="#" target="_blank" rel="noopener" class="btn hidden">Open in Google Drive</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPPORTED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf']);
+    const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
+    const $ = (id) => document.getElementById(id);
+
+    const state = {
+      mode: 'photos', // 'photos' | 'sheet'
+      view: 'table',  // 'table' | 'gallery'
+      photoRows: [],
+      sheetRows: [],
+      sheetFileName: 'results',
+      running: false,
+      pauseRequested: false
+    };
+
+    // Remembered API key
+    const savedKey = localStorage.getItem('nid_gemini_key_gh');
+    if (savedKey) { $('apiKey').value = savedKey; $('rememberKey').checked = true; }
+    $('rememberKey').addEventListener('change', () => {
+      if ($('rememberKey').checked) localStorage.setItem('nid_gemini_key_gh', $('apiKey').value.trim());
+      else localStorage.removeItem('nid_gemini_key_gh');
+    });
+    $('apiKey').addEventListener('input', () => {
+      if ($('rememberKey').checked) localStorage.setItem('nid_gemini_key_gh', $('apiKey').value.trim());
+    });
+    $('toggleKeyBtn').addEventListener('click', () => {
+      const show = $('apiKey').type === 'password';
+      $('apiKey').type = show ? 'text' : 'password';
+      $('toggleKeyBtn').textContent = show ? 'Hide' : 'Show';
+    });
+
+    // Tabs & view switch
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.running) return;
+        state.mode = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        $('tab-photos').classList.toggle('hidden', state.mode !== 'photos');
+        $('tab-sheet').classList.toggle('hidden', state.mode !== 'sheet');
+        refreshView();
+      });
+    });
+
+    $('viewTableBtn').addEventListener('click', () => { state.view = 'table'; refreshView(); });
+    $('viewGalleryBtn').addEventListener('click', () => { state.view = 'gallery'; refreshView(); });
+    $('filterSelect').addEventListener('change', renderResults);
+
+    setupDropzone($('photoDrop'), $('photoFileInput'), (files) => files.length && loadLocalPhotos(files));
+    setupDropzone($('sheetDrop'), $('sheetFileInput'), (files) => files[0] && loadSheetFile(files[0]));
+
+    function setupDropzone(zone, input, onFiles) {
+      zone.addEventListener('click', () => input.click());
+      input.addEventListener('change', () => { onFiles(Array.from(input.files || [])); input.value = ''; });
+      zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('dragover'); onFiles(Array.from(e.dataTransfer?.files || [])); });
+    }
+
+    function showError(msg) {
+      const el = $('errorBanner');
+      el.textContent = msg || '';
+      el.classList.toggle('hidden', !msg);
+    }
+
+    function activeRows() {
+      return state.mode === 'photos' ? state.photoRows : state.sheetRows;
+    }
+
+    // --- Tab 1: Local Photos ---
+    function loadLocalPhotos(files) {
+      showError('');
+      state.photoRows.forEach((r) => r.previewUrl && URL.revokeObjectURL(r.previewUrl));
+      state.photoRows = files.map((file, i) => ({
+        index: i + 1,
+        source: file.name,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        fileId: null,
+        name: '', nationalId: '', dob: '', lat: '', lng: '', status: '', notes: ''
+      }));
+      $('photoMeta').textContent = `Loaded ${state.photoRows.length} photo(s). Click any picture to zoom.`;
+      $('photoInfo').classList.remove('hidden');
+      refreshView();
+    }
+
+    $('photoTestBtn').addEventListener('click', () => runPhotoBatch(true));
+    $('photoStartBtn').addEventListener('click', () => runPhotoBatch(false));
+    $('photoPauseBtn').addEventListener('click', () => { state.pauseRequested = true; });
+    $('photoRetryBtn').addEventListener('click', () => {
+      state.photoRows.forEach((r) => { if (r.status === 'ERROR') { r.status = ''; r.notes = ''; } });
+      refreshView();
+    });
+    $('photoDownloadBtn').addEventListener('click', downloadCsv);
+
+    async function runPhotoBatch(onlyOne) {
+      const apiKey = $('apiKey').value.trim();
+      if (!apiKey) { showError('Please paste your Gemini API key at the top first.'); $('apiKey').focus(); return; }
+      showError('');
+
+      const pending = state.photoRows.filter((r) => !r.status);
+      if (!pending.length) { showError('No pending photos left.'); return; }
+
+      const targets = onlyOne ? [pending[0]] : pending;
+      const model = $('modelSelect').value;
+      const includeGps = $('includeGps').checked;
+      const concurrency = onlyOne ? 1 : Number($('concurrencySelect').value);
+
+      state.running = true;
+      state.pauseRequested = false;
+      setRunningButtons(true);
+
+      let cursor = 0;
+      async function worker() {
+        while (cursor < targets.length && !state.pauseRequested) {
+          const row = targets[cursor++];
+          row.status = 'PROCESSING';
+          renderResults();
+          try {
+            if (row.file.size > MAX_IMAGE_BYTES) {
+              row.status = 'SKIPPED';
+              row.notes = 'File exceeds 12 MB limit.';
+            } else {
+              const bytes = new Uint8Array(await row.file.arrayBuffer());
+              const mime = normalizeMime(row.file.type) || sniffMime(bytes);
+              if (!SUPPORTED_MIME.has(mime)) {
+                row.status = 'SKIPPED';
+                row.notes = `Unsupported type: ${mime}`;
+              } else {
+                if (includeGps && mime === 'image/jpeg') {
+                  const gps = parseJpegExifGps(bytes);
+                  if (gps) {
+                    row.lat = String(roundCoord(gps.lat));
+                    row.lng = String(roundCoord(gps.lng));
+                  }
+                }
+                const extracted = await callGeminiBrowser(bytes, mime, apiKey, model);
+                row.name = extracted.full_name || '';
+                row.nationalId = extracted.national_id || '';
+                row.dob = extracted.date_of_birth || '';
+                const notes = [];
+                if (extracted.confidence_note) notes.push(extracted.confidence_note);
+                if (includeGps && !row.lat) notes.push('No EXIF GPS found.');
+                row.notes = notes.join(' | ');
+                row.status = 'DONE';
+              }
+            }
+          } catch (err) {
+            row.status = 'ERROR';
+            row.notes = String(err?.message || err).slice(0, 350);
+          }
+          refreshStats();
+          renderResults();
+        }
+      }
+
+      await Promise.all(Array.from({ length: concurrency }, worker));
+      state.running = false;
+      state.pauseRequested = false;
+      setRunningButtons(false);
+      refreshView();
+    }
+
+    function setRunningButtons(running) {
+      $('photoTestBtn').disabled = running;
+      $('photoStartBtn').disabled = running;
+      $('photoPauseBtn').disabled = !running;
+      $('photoRetryBtn').disabled = running;
+    }
+
+    // --- Tab 2: Excel / CSV Drive Link Viewer ---
+    async function loadSheetFile(file) {
+      showError('');
+      try {
+        const ext = file.name.split('.').pop().toLowerCase();
+        let rows = [];
+        let sheetName = 'Sheet1';
+        if (ext === 'xlsx') {
+          const parsed = await parseXlsxInBrowser(new Uint8Array(await file.arrayBuffer()));
+          sheetName = parsed.sheetName;
+          rows = parsed.rows;
+        } else if (ext === 'csv') {
+          const text = (await file.text()).replace(/^\uFEFF/, '');
+          rows = parseCsv(text);
+          sheetName = file.name.replace(/\.csv$/i, '');
+        } else {
+          throw new Error('Please choose an .xlsx or .csv file.');
+        }
+
+        if (!rows.length) throw new Error('No rows found in file.');
+        const maxCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
+        const headers = Array.from({ length: maxCols }, (_, c) => String(rows[0][c] ?? '').trim() || `Column ${colLetter(c)}`);
+        const dataRows = rows.slice(1).map((r) => Array.from({ length: maxCols }, (_, c) => String(r[c] ?? '').trim()));
+
+        // Auto-detect Drive link column
+        let detected = 0, bestHits = -1;
+        for (let c = 0; c < maxCols; c++) {
+          let hits = 0;
+          for (let i = 0; i < Math.min(50, dataRows.length); i++) {
+            if (extractDriveId(extractUrl(dataRows[i][c]))) hits++;
+          }
+          if (hits > bestHits) { bestHits = hits; detected = c; }
+        }
+
+        const findH = (name) => headers.findIndex((h) => h.toLowerCase() === name.toLowerCase());
+        const ec = {
+          name: findH('Name'), id: findH('National ID'), dob: findH('Date of Birth'),
+          lat: findH('GPS Latitude'), lng: findH('GPS Longitude'), status: findH('Extraction Status'), notes: findH('Error / Notes')
+        };
+
+        const sel = $('linkColSelect');
+        sel.innerHTML = '';
+        headers.forEach((h, i) => {
+          const opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = `${colLetter(i)}: ${h}`;
+          if (i === detected) opt.selected = true;
+          sel.appendChild(opt);
+        });
+
+        const mapRows = (colIdx) => dataRows.map((raw, i) => {
+          const link = extractUrl(raw[colIdx] || '');
+          const fileId = extractDriveId(link);
+          return {
+            index: i + 1,
+            rawRow: raw,
+            source: link || raw[colIdx] || '',
+            link,
+            fileId,
+            previewUrl: fileId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w300` : '',
+            name: ec.name >= 0 ? raw[ec.name] : '',
+            nationalId: ec.id >= 0 ? raw[ec.id] : '',
+            dob: ec.dob >= 0 ? raw[ec.dob] : '',
+            lat: ec.lat >= 0 ? raw[ec.lat] : '',
+            lng: ec.lng >= 0 ? raw[ec.lng] : '',
+            status: ec.status >= 0 ? raw[ec.status].toUpperCase() : '',
+            notes: ec.notes >= 0 ? raw[ec.notes] : ''
+          };
+        });
+
+        state.sheetRows = mapRows(detected);
+        sel.onchange = () => { state.sheetRows = mapRows(Number(sel.value)); refreshView(); };
+        state.sheetFileName = file.name.replace(/\.(xlsx|csv)$/i, '');
+        $('sheetFileName').textContent = file.name;
+        $('sheetMeta').textContent = ` (${sheetName} · ${dataRows.length} rows)`;
+        $('sheetInfo').classList.remove('hidden');
+        state.view = 'gallery';
+        refreshView();
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    // --- Rendering ---
+    function refreshView() {
+      const rows = activeRows();
+      $('resultsCard').classList.toggle('hidden', rows.length === 0);
+      $('progressSection').classList.toggle('hidden', state.mode !== 'photos');
+      $('viewTableBtn').classList.toggle('btn-primary', state.view === 'table');
+      $('viewGalleryBtn').classList.toggle('btn-primary', state.view === 'gallery');
+      $('tableWrap').classList.toggle('hidden', state.view !== 'table');
+      $('galleryGrid').classList.toggle('hidden', state.view !== 'gallery');
+      refreshStats();
+      renderResults();
+    }
+
+    function refreshStats() {
+      const rows = activeRows();
+      const total = rows.length;
+      const done = rows.filter((r) => r.status === 'DONE').length;
+      const err = rows.filter((r) => r.status === 'ERROR').length;
+      const skipped = rows.filter((r) => r.status === 'SKIPPED' || r.status === 'NO_LINK').length;
+      const completed = done + err + skipped;
+      const pct = total ? Math.round((completed / total) * 100) : 0;
+      $('progressFill').style.width = `${pct}%`;
+      $('statsBar').innerHTML =
+        `<span>Progress: <strong>${completed} / ${total} (${pct}%)</strong></span>` +
+        `<span>DONE: <strong>${done}</strong></span>` +
+        `<span>Pending: <strong>${total - completed}</strong></span>` +
+        `<span>Errors: <strong>${err}</strong></span>`;
+    }
+
+    function renderResults() {
+      const filter = $('filterSelect').value;
+      const all = activeRows();
+      const filtered = all.filter((r) => {
+        if (filter === 'ALL') return true;
+        if (filter === 'PENDING') return !r.status || r.status === 'PROCESSING';
+        return r.status === filter;
+      });
+      const CAP = state.view === 'gallery' ? 120 : 250;
+      const shown = filtered.slice(0, CAP);
+      $('capNote').textContent = filtered.length > CAP
+        ? `Showing first ${CAP} of ${filtered.length} items (all ${all.length} saved in CSV download).`
+        : `${filtered.length} item(s)`;
+
+      if (state.view === 'gallery') {
+        const grid = $('galleryGrid');
+        grid.innerHTML = shown.map((r) => {
+          const thumb = r.previewUrl
+            ? `<img loading="lazy" src="${esc(r.previewUrl)}" alt="${esc(r.source)}" onerror="this.style.opacity='0.25'" />`
+            : `<div style="height:150px;display:flex;align-items:center;justify-content:center;background:#eef2f6;color:#5f6c7b;font-size:0.8rem;">No preview</div>`;
+          return `<div class="gallery-card" data-view-idx="${r.index - 1}">
+            ${thumb}
+            <div class="gmeta">
+              <strong>#${r.index} · ${esc(r.name || shortText(r.source, 28))}</strong>
+              <span>ID: ${esc(r.nationalId || '—')} | DOB: ${esc(r.dob || '—')}</span>
+            </div>
+          </div>`;
+        }).join('');
+        grid.querySelectorAll('[data-view-idx]').forEach((el) => {
+          el.addEventListener('click', () => openLightbox(Number(el.dataset.viewIdx)));
+        });
+      } else {
+        const tbody = $('resultsBody');
+        tbody.innerHTML = shown.map((r) => {
+          const st = r.status || 'PENDING';
+          const pill = ['DONE', 'ERROR', 'SKIPPED', 'NO_LINK', 'PROCESSING'].includes(st) ? `pill-${st}` : 'pill-PENDING';
+          const photo = r.previewUrl
+            ? `<img class="thumb" loading="lazy" src="${esc(r.previewUrl)}" alt="${esc(r.source)}" data-view-idx="${r.index - 1}" onerror="this.style.opacity='0.25'" />`
+            : '—';
+          return `<tr>
+            <td>${r.index}</td>
+            <td>${photo}</td>
+            <td title="${esc(r.source)}" class="mono">${esc(shortText(r.source, 30))}</td>
+            <td>${esc(r.name)}</td>
+            <td class="mono">${esc(r.nationalId)}</td>
+            <td class="mono">${esc(r.dob)}</td>
+            <td class="mono">${esc(r.lat)}</td>
+            <td class="mono">${esc(r.lng)}</td>
+            <td><span class="pill ${pill}">${esc(st)}</span></td>
+            <td title="${esc(r.notes)}">${esc(shortText(r.notes, 42))}</td>
+          </tr>`;
+        }).join('');
+        tbody.querySelectorAll('[data-view-idx]').forEach((el) => {
+          el.addEventListener('click', () => openLightbox(Number(el.dataset.viewIdx)));
+        });
+      }
+    }
+
+    // --- Lightbox Viewer ---
+    let lbIndex = -1;
+    function openLightbox(idx) {
+      const rows = activeRows();
+      if (idx < 0 || idx >= rows.length) return;
+      lbIndex = idx;
+      const r = rows[idx];
+      $('lbMeta').innerHTML = `<strong>#${r.index}</strong> · ${esc(r.name || '(no name)')} · ID: <span class="mono">${esc(r.nationalId || '—')}</span> · DOB: <span class="mono">${esc(r.dob || '—')}</span>`;
+      const body = $('lbBody');
+      const openLink = $('lbOpenLink');
+      body.innerHTML = '';
+
+      if (r.file) {
+        if (r.file.type === 'application/pdf') {
+          const iframe = document.createElement('iframe');
+          iframe.src = r.previewUrl;
+          body.appendChild(iframe);
+        } else {
+          const img = document.createElement('img');
+          img.src = r.previewUrl;
+          img.alt = r.source;
+          body.appendChild(img);
+        }
+        openLink.classList.add('hidden');
+      } else if (r.fileId) {
+        const img = document.createElement('img');
+        img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(r.fileId)}&sz=w1600`;
+        img.alt = r.source;
+        img.onerror = () => {
+          body.innerHTML = `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(r.fileId)}/preview" allow="autoplay"></iframe>`;
+        };
+        body.appendChild(img);
+        openLink.href = `https://drive.google.com/file/d/${encodeURIComponent(r.fileId)}/view`;
+        openLink.classList.remove('hidden');
+      }
+
+      $('lbPrevBtn').disabled = idx <= 0;
+      $('lbNextBtn').disabled = idx >= rows.length - 1;
+      $('lightbox').classList.remove('hidden');
+    }
+
+    function closeLightbox() { $('lightbox').classList.add('hidden'); $('lbBody').innerHTML = ''; lbIndex = -1; }
+    $('lbCloseBtn').addEventListener('click', closeLightbox);
+    $('lightbox').addEventListener('click', (e) => { if (e.target === $('lightbox')) closeLightbox(); });
+    $('lbPrevBtn').addEventListener('click', () => lbIndex > 0 && openLightbox(lbIndex - 1));
+    $('lbNextBtn').addEventListener('click', () => lbIndex < activeRows().length - 1 && openLightbox(lbIndex + 1));
+    document.addEventListener('keydown', (e) => {
+      if ($('lightbox').classList.contains('hidden')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft' && lbIndex > 0) openLightbox(lbIndex - 1);
+      if (e.key === 'ArrowRight' && lbIndex < activeRows().length - 1) openLightbox(lbIndex + 1);
+    });
+
+    // --- Gemini Vision API (Direct Browser Call) ---
+    async function callGeminiBrowser(bytes, mimeType, apiKey, model) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const prompt = [
+        'Extract the following fields from the National ID document in this file:',
+        '1. full_name: Full name as printed on the ID.',
+        '2. national_id: National ID number exactly as printed (keep leading zeros; no extra text).',
+        '3. date_of_birth: Date of birth. Use YYYY-MM-DD when clearly unambiguous; otherwise copy exact printed text.',
+        '4. confidence_note: Brief note ONLY if blurry, cropped, not an ID, or partially unreadable.',
+        'Rules: Return null for any missing/unreadable field. Never guess digits.'
+      ].join('\n');
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: bytesToBase64(bytes) } }] }],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              full_name: { type: 'STRING', nullable: true },
+              national_id: { type: 'STRING', nullable: true },
+              date_of_birth: { type: 'STRING', nullable: true },
+              confidence_note: { type: 'STRING', nullable: true }
+            },
+            required: ['full_name', 'national_id', 'date_of_birth']
+          }
+        }
+      };
+
+      for (let attempt = 0; attempt <= 3; attempt++) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify(payload)
+        });
+        const body = await res.text();
+        if (res.ok) {
+          const json = JSON.parse(body);
+          if (json.promptFeedback?.blockReason) throw new Error(`Blocked: ${json.promptFeedback.blockReason}`);
+          const parts = json.candidates?.[0]?.content?.parts || [];
+          const text = parts.filter((p) => !p.thought).map((p) => p.text || '').join('').trim();
+          if (!text) throw new Error('Gemini returned empty response.');
+          return JSON.parse(text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
+        }
+        if ((res.status === 429 || res.status === 500 || res.status === 503) && attempt < 3) {
+          await new Promise((r) => setTimeout(r, 2000 * Math.pow(2, attempt)));
+          continue;
+        }
+        let msg = body.slice(0, 220);
+        try { msg = JSON.parse(body).error?.message || msg; } catch {}
+        throw new Error(`Gemini HTTP ${res.status}: ${msg}`);
+      }
+      throw new Error('Gemini request failed after retries.');
+    }
+
+    // --- Pure-Browser XLSX Parser (built-in DecompressionStream) ---
+    async function parseXlsxInBrowser(buf) {
+      const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+      const minOff = Math.max(0, buf.length - 65557);
+      let eocd = -1;
+      for (let i = buf.length - 22; i >= minOff; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd === -1) throw new Error('Invalid .xlsx file.');
+      const total = dv.getUint16(eocd + 10, true);
+      let pos = dv.getUint32(eocd + 16, true);
+      const wanted = new Set(['xl/workbook.xml', 'xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/_rels/sheet1.xml.rels']);
+      const td = new TextDecoder('utf-8');
+      const entries = new Map();
+
+      for (let i = 0; i < total; i++) {
+        if (dv.getUint32(pos, true) !== 0x02014b50) break;
+        const method = dv.getUint16(pos + 10, true);
+        const compSize = dv.getUint32(pos + 20, true);
+        const nameLen = dv.getUint16(pos + 28, true);
+        const extraLen = dv.getUint16(pos + 30, true);
+        const commentLen = dv.getUint16(pos + 32, true);
+        const lhOff = dv.getUint32(pos + 42, true);
+        const name = td.decode(buf.subarray(pos + 46, pos + 46 + nameLen));
+        pos += 46 + nameLen + extraLen + commentLen;
+        if (!wanted.has(name)) continue;
+
+        const lhNameLen = dv.getUint16(lhOff + 26, true);
+        const lhExtraLen = dv.getUint16(lhOff + 28, true);
+        const start = lhOff + 30 + lhNameLen + lhExtraLen;
+        const comp = buf.subarray(start, start + compSize);
+        if (method === 0) entries.set(name, td.decode(comp));
+        else if (method === 8) {
+          const ds = new DecompressionStream('deflate-raw');
+          const raw = await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer();
+          entries.set(name, td.decode(raw));
+        }
+      }
+
+      const wbXml = entries.get('xl/workbook.xml') || '';
+      const sheetName = decodeXml((wbXml.match(/<sheet\b[^>]*\bname="([^"]+)"/i) || [])[1] || 'Sheet1');
+      const ss = [];
+      const ssXml = entries.get('xl/sharedStrings.xml') || '';
+      for (const siM of ssXml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+        let txt = '';
+        for (const tM of siM[1].matchAll(/<t(?:\s+[^>]*)?>([\s\S]*?)<\/t>/g)) txt += decodeXml(tM[1]);
+        ss.push(txt);
+      }
+
+      const relMap = new Map();
+      const relsXml = entries.get('xl/worksheets/_rels/sheet1.xml.rels') || '';
+      for (const rm of relsXml.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
+        if (!/TargetMode="External"/i.test(rm[1])) continue;
+        const idM = rm[1].match(/\bId="([^"]+)"/i);
+        const tM = rm[1].match(/\bTarget="([^"]+)"/i);
+        if (idM && tM) relMap.set(idM[1], decodeXml(tM[1]));
+      }
+
+      const shXml = entries.get('xl/worksheets/sheet1.xml');
+      if (!shXml) throw new Error('Missing xl/worksheets/sheet1.xml.');
+      const hlByRef = new Map();
+      for (const hm of shXml.matchAll(/<hyperlink\b([^>]*)\/?>/g)) {
+        const refM = hm[1].match(/\bref="([^"]+)"/i);
+        const ridM = hm[1].match(/\br:id="([^"]+)"/i);
+        if (refM && ridM && relMap.has(ridM[1])) hlByRef.set(refM[1], relMap.get(ridM[1]));
+      }
+
+      const rows = [];
+      for (const rm of shXml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+        const cells = new Map();
+        let maxCol = -1;
+        for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+          const refM = cm[1].match(/\br="([A-Z]+[0-9]+)"/i);
+          if (!refM) continue;
+          const colIdx = colToIndex(refM[1].replace(/[0-9]/g, ''));
+          maxCol = Math.max(maxCol, colIdx);
+          const type = (cm[1].match(/\bt="([^"]+)"/i) || [])[1] || '';
+          const inner = cm[2] || '';
+          let val = '';
+          if (type === 'inlineStr') {
+            for (const tm of inner.matchAll(/<t(?:\s+[^>]*)?>([\s\S]*?)<\/t>/g)) val += decodeXml(tm[1]);
+          } else {
+            const vM = inner.match(/<v>([\s\S]*?)<\/v>/);
+            if (vM) val = type === 's' ? (ss[Number(vM[1])] ?? '') : decodeXml(vM[1]);
+          }
+          if (hlByRef.has(refM[1]) && !/drive\.google\.com|googleusercontent\.com/i.test(val)) val = hlByRef.get(refM[1]);
+          cells.set(colIdx, val);
+        }
+        if (maxCol >= 0) rows.push(Array.from({ length: maxCol + 1 }, (_, i) => cells.get(i) ?? ''));
+      }
+      return { sheetName, rows };
+    }
+
+    // --- Pure-JS JPEG EXIF GPS Parser (Browser Uint8Array) ---
+    function parseJpegExifGps(bytes) {
+      if (!bytes || bytes.length < 16 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      let off = 2;
+      while (off + 4 < bytes.length) {
+        if (bytes[off] !== 0xff) break;
+        const marker = bytes[off + 1];
+        if (marker === 0xda || marker === 0xd9) break;
+        if (marker === 0xff) { off++; continue; }
+        const len = dv.getUint16(off + 2, false);
+        if (len < 2 || off + 2 + len > bytes.length) break;
+        if (marker === 0xe1 && off + 14 < bytes.length) {
+          const s = off + 4;
+          if (bytes[s] === 0x45 && bytes[s+1] === 0x78 && bytes[s+2] === 0x69 && bytes[s+3] === 0x66 && bytes[s+4] === 0 && bytes[s+5] === 0) {
+            return parseTiffGps(dv, bytes, s + 6, off + 2 + len);
+          }
+        }
+        off += 2 + len;
+      }
+      return null;
+    }
+
+    function parseTiffGps(dv, bytes, start, end) {
+      const little = bytes[start] === 0x49 && bytes[start + 1] === 0x49;
+      const big = bytes[start] === 0x4d && bytes[start + 1] === 0x4d;
+      if (!little && !big) return null;
+      if (dv.getUint16(start + 2, little) !== 42) return null;
+      const ifd0 = start + dv.getUint32(start + 4, little);
+      if (ifd0 + 2 > end) return null;
+      const n0 = dv.getUint16(ifd0, little);
+      let gpsOff = 0;
+      for (let i = 0; i < n0; i++) {
+        const e = ifd0 + 2 + i * 12;
+        if (e + 12 > end) break;
+        if (dv.getUint16(e, little) === 0x8825) { gpsOff = dv.getUint32(e + 8, little); break; }
+      }
+      if (!gpsOff) return null;
+      const gpos = start + gpsOff;
+      if (gpos + 2 > end) return null;
+      const rat = (p) => { if (p + 8 > end) return null; const d = dv.getUint32(p + 4, little); return d ? dv.getUint32(p, little) / d : null; };
+      const dms = (vOff) => { const b = start + vOff; const d = rat(b), m = rat(b + 8), s = rat(b + 16); return (d === null || m === null || s === null) ? null : d + m / 60 + s / 3600; };
+      let latRef = '', lngRef = '', lat = null, lng = null;
+      const ng = dv.getUint16(gpos, little);
+      for (let i = 0; i < ng; i++) {
+        const e = gpos + 2 + i * 12;
+        if (e + 12 > end) break;
+        const tag = dv.getUint16(e, little), cnt = dv.getUint32(e + 4, little);
+        if (tag === 1 && cnt >= 1) latRef = String.fromCharCode(bytes[e + 8]).toUpperCase();
+        else if (tag === 2 && cnt === 3) lat = dms(dv.getUint32(e + 8, little));
+        else if (tag === 3 && cnt >= 1) lngRef = String.fromCharCode(bytes[e + 8]).toUpperCase();
+        else if (tag === 4 && cnt === 3) lng = dms(dv.getUint32(e + 8, little));
+      }
+      if (lat === null || lng === null) return null;
+      if (latRef === 'S') lat = -lat;
+      if (lngRef === 'W') lng = -lng;
+      return (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? { lat, lng } : null;
+    }
+
+    // --- CSV Download & Utilities ---
+    function downloadCsv() {
+      const rows = activeRows();
+      if (!rows.length) return;
+      const header = ['Source', 'Name', 'National ID', 'Date of Birth', 'GPS Latitude', 'GPS Longitude', 'Extraction Status', 'Error / Notes'];
+      const lines = [header.map(csvCell).join(',')];
+      rows.forEach((r) => lines.push([r.source, r.name, r.nationalId, r.dob, r.lat, r.lng, r.status === 'PROCESSING' ? '' : r.status, r.notes].map(csvCell).join(',')));
+      const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8;' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${state.mode === 'photos' ? 'local_photos' : state.sheetFileName}_extracted.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function parseCsv(text) {
+      const rows = []; let row = []; let field = ''; let q = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) { if (ch === '"' && text[i+1] === '"') { field += '"'; i++; } else if (ch === '"') q = false; else field += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === ',') { row.push(field); field = ''; }
+        else if (ch === '\r' && text[i+1] === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; }
+        else if (ch === '\n' || ch === '\r') { row.push(field); rows.push(row); row = []; field = ''; }
+        else field += ch;
+      }
+      if (field.length || row.length) { row.push(field); rows.push(row); }
+      return rows.filter((r) => !(r.length === 1 && r[0] === ''));
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      return btoa(binary);
+    }
+    function sniffMime(b) {
+      if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+      if (b.length >= 4 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+      if (b.length >= 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'application/pdf';
+      return 'application/octet-stream';
+    }
+    function normalizeMime(m) { const s = String(m || '').toLowerCase().trim(); return s === 'image/jpg' || s === 'image/pjpeg' ? 'image/jpeg' : s; }
+    function extractUrl(c) { const m = String(c || '').match(/HYPERLINK\(\s*"([^"]+)"/i); return m ? m[1] : String(c || '').trim(); }
+    function extractDriveId(s) {
+      for (const re of [/\/file\/d\/([a-zA-Z0-9_-]{20,})/, /\/d\/([a-zA-Z0-9_-]{20,})/, /[?&]id=([a-zA-Z0-9_-]{20,})/, /^([a-zA-Z0-9_-]{25,})$/]) {
+        const m = String(s || '').match(re); if (m?.[1]) return m[1];
+      }
+      return null;
+    }
+    function colLetter(i) { let s = '', n = i + 1; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+    function colToIndex(l) { let idx = 0; for (const ch of l.toUpperCase()) idx = idx * 26 + (ch.charCodeAt(0) - 64); return idx - 1; }
+    function decodeXml(s) { return String(s || '').replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#([0-9]+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10))).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); }
+    function csvCell(v) { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
+    function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function shortText(s, max) { const str = String(s || ''); return str.length > max ? str.slice(0, max - 1) + '…' : str; }
+    function roundCoord(n) { return Math.round(n * 1e6) / 1e6; }
+  </script>
+</body>
+</html>
