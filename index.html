@@ -395,11 +395,11 @@
       </div>
     </div>
 
-    <!-- Tab 2: Excel / CSV Drive Link Viewer -->
+    <!-- Tab 2: Excel / CSV Drive Link Extractor + Viewer -->
     <div class="card hidden" id="tab-sheet">
       <div class="dropzone" id="sheetDrop">
         <strong>Click to choose</strong> or drag &amp; drop your <code>.xlsx</code> or <code>.csv</code> file here
-        <small>Parses your Excel/CSV locally in your browser (never uploaded). Shows thumbnails and full-size previews for every Google Drive photo link.</small>
+        <small>Extracts <strong>Name</strong>, <strong>National ID</strong>, <strong>Date of Birth</strong>, and <strong>GPS Latitude / Longitude</strong> — and lets you view/zoom every picture. Re-upload a saved <code>_extracted.csv</code> anytime to resume.</small>
         <input type="file" id="sheetFileInput" accept=".xlsx,.csv" class="hidden" />
       </div>
 
@@ -414,8 +414,42 @@
             <select id="linkColSelect" style="width:auto; min-width:200px;"></select>
           </div>
         </div>
-        <div class="alert alert-warn">
-          <strong>Browser Note:</strong> You can browse and zoom all Drive photo links right here (if you're signed into Google in this browser or links are public). Because browsers block direct cross-origin downloads from Google Drive (CORS), to run <strong>AI extraction</strong> on all Drive links either download the Drive folder and drop the photos into <strong>Tab 1 (Local Photos)</strong>, or use the local server/Apps Script.
+
+        <div class="grid" style="margin-top:12px;">
+          <div>
+            <label for="driveMethodSelect">Drive Fetch Method</label>
+            <select id="driveMethodSelect">
+              <option value="drive-api">Google Drive API v3 (Direct in browser — gets EXIF GPS)</option>
+              <option value="local-helper">Local Helper Server (http://127.0.0.1:3847)</option>
+            </select>
+          </div>
+          <div id="driveTokenWrap">
+            <label for="driveToken">Drive OAuth Token (for private files)</label>
+            <input id="driveToken" type="password" placeholder="Optional Bearer token (drive.readonly)" autocomplete="off" />
+          </div>
+          <div id="driveKeyWrap">
+            <label for="driveApiKey">Drive API Key (optional)</label>
+            <input id="driveApiKey" type="password" placeholder="Blank = reuse Gemini key" autocomplete="off" />
+          </div>
+        </div>
+
+        <div id="localHelperWrap" class="hidden" style="margin-top:10px;">
+          <label for="localHelperUrl">Local Helper Server URL</label>
+          <input id="localHelperUrl" type="text" value="http://127.0.0.1:3847" />
+        </div>
+
+        <div class="controls">
+          <button type="button" class="btn" id="sheetTestBtn">Test 1 Pending Row</button>
+          <button type="button" class="btn btn-primary" id="sheetStartBtn">Start / Resume Extraction</button>
+          <button type="button" class="btn" id="sheetPauseBtn" disabled>Pause</button>
+          <button type="button" class="btn" id="sheetRetryBtn">Retry Errors</button>
+          <button type="button" class="btn btn-success" id="sheetDownloadBtn">Download CSV (Excel)</button>
+        </div>
+
+        <div class="alert alert-info" id="driveMethodHint">
+          <strong>Direct Drive API v3:</strong> Works right inside GitHub Pages!
+          <br>• For <strong>public</strong> Drive files ("Anyone with the link"): leave <em>Drive OAuth Token</em> blank and make sure <strong>Google Drive API</strong> is enabled on your API key's Google Cloud project.
+          <br>• For <strong>private</strong> Drive files: paste a temporary OAuth access token (scope <code>drive.readonly</code>) from <a href="https://developers.google.com/oauthplayground/" target="_blank" rel="noopener">Google OAuth Playground</a>. It reads both the photo bytes and exact <code>imageMediaMetadata.location</code> GPS coordinates!
         </div>
       </div>
     </div>
@@ -653,6 +687,10 @@
       $('photoStartBtn').disabled = running;
       $('photoPauseBtn').disabled = !running;
       $('photoRetryBtn').disabled = running;
+      $('sheetTestBtn').disabled = running;
+      $('sheetStartBtn').disabled = running;
+      $('sheetPauseBtn').disabled = !running;
+      $('sheetRetryBtn').disabled = running;
     }
 
     // --- Tab 2: Excel / CSV Drive Link Viewer ---
@@ -731,18 +769,173 @@
         $('sheetFileName').textContent = file.name;
         $('sheetMeta').textContent = ` (${sheetName} · ${dataRows.length} rows)`;
         $('sheetInfo').classList.remove('hidden');
-        state.view = 'gallery';
+        state.view = 'table';
         refreshView();
       } catch (err) {
         showError(err.message);
       }
     }
 
+    $('driveMethodSelect').addEventListener('change', () => {
+      const isLocal = $('driveMethodSelect').value === 'local-helper';
+      $('driveTokenWrap').classList.toggle('hidden', isLocal);
+      $('driveKeyWrap').classList.toggle('hidden', isLocal);
+      $('localHelperWrap').classList.toggle('hidden', !isLocal);
+      $('driveMethodHint').innerHTML = isLocal
+        ? '<strong>Local Helper Server:</strong> Run <code>web-app/start-website.bat</code> on your PC first. This page will send Drive links straight to your own local helper (<code>127.0.0.1</code>) to bypass browser CORS and extract Name, National ID, DOB, and EXIF GPS.'
+        : '<strong>Direct Drive API v3:</strong> Works right inside GitHub Pages!<br>• For <strong>public</strong> Drive files ("Anyone with the link"): leave <em>Drive OAuth Token</em> blank and make sure <strong>Google Drive API</strong> is enabled on your API key\'s Google Cloud project.<br>• For <strong>private</strong> Drive files: paste a temporary OAuth access token (scope <code>drive.readonly</code>) from <a href="https://developers.google.com/oauthplayground/" target="_blank" rel="noopener">Google OAuth Playground</a>. It reads both the photo bytes and exact <code>imageMediaMetadata.location</code> GPS coordinates!';
+    });
+
+    $('sheetTestBtn').addEventListener('click', () => runSheetBatch(true));
+    $('sheetStartBtn').addEventListener('click', () => runSheetBatch(false));
+    $('sheetPauseBtn').addEventListener('click', () => { state.pauseRequested = true; });
+    $('sheetRetryBtn').addEventListener('click', () => {
+      state.sheetRows.forEach((r) => { if (r.status === 'ERROR') { r.status = ''; r.notes = ''; } });
+      refreshView();
+    });
+    $('sheetDownloadBtn').addEventListener('click', downloadCsv);
+
+    async function runSheetBatch(onlyOne) {
+      const apiKey = $('apiKey').value.trim();
+      if (!apiKey) { showError('Please paste your Gemini API key at the top first.'); $('apiKey').focus(); return; }
+      showError('');
+
+      const pending = state.sheetRows.filter((r) => !r.status);
+      if (!pending.length) { showError('No pending rows left.'); return; }
+
+      const method = $('driveMethodSelect').value;
+      const driveToken = $('driveToken').value.trim();
+      const driveApiKey = $('driveApiKey').value.trim() || apiKey;
+      const localUrl = $('localHelperUrl').value.trim().replace(/\/+$/, '');
+      const model = $('modelSelect').value;
+      const includeGps = $('includeGps').checked;
+      const concurrency = onlyOne ? 1 : Number($('concurrencySelect').value);
+      const targets = onlyOne ? [pending[0]] : pending;
+
+      state.running = true;
+      state.pauseRequested = false;
+      setRunningButtons(true);
+
+      let cursor = 0;
+      async function worker() {
+        while (cursor < targets.length && !state.pauseRequested) {
+          const row = targets[cursor++];
+          row.status = 'PROCESSING';
+          renderResults();
+
+          try {
+            if (!row.fileId) {
+              row.status = 'NO_LINK';
+              row.notes = row.link ? 'Could not extract Google Drive file ID.' : 'Empty link cell.';
+            } else if (method === 'local-helper') {
+              const res = await fetch(`${localUrl}/api/extract-drive`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ apiKey, model, includeGps, link: row.link })
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || `Local helper HTTP ${res.status}`);
+              row.name = data.name || '';
+              row.nationalId = data.nationalId || '';
+              row.dob = data.dob || '';
+              row.lat = data.lat || '';
+              row.lng = data.lng || '';
+              row.status = data.status || 'DONE';
+              row.notes = data.notes || '';
+            } else {
+              // Direct Google Drive API v3 (supports CORS for both public keys and OAuth Bearer tokens!)
+              const authHeaders = driveToken ? { Authorization: `Bearer ${driveToken}` } : {};
+              const keyParam = driveToken ? '' : `&key=${encodeURIComponent(driveApiKey)}`;
+
+              // 1. Metadata + EXIF GPS
+              const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(row.fileId)}?fields=id,name,mimeType,size,imageMediaMetadata(location(latitude,longitude,altitude))&supportsAllDrives=true${keyParam}`;
+              const metaRes = await fetch(metaUrl, { mode: 'cors', credentials: 'omit', headers: authHeaders });
+              if (!metaRes.ok) {
+                let errMsg = `Drive API HTTP ${metaRes.status}`;
+                try {
+                  const ej = await metaRes.json();
+                  if (ej.error?.message) errMsg += `: ${ej.error.message}`;
+                } catch {}
+                if (metaRes.status === 401 || metaRes.status === 403 || metaRes.status === 404) {
+                  errMsg += ' (Enable Drive API on your key, make files public, or paste a Drive OAuth token.)';
+                }
+                throw new Error(errMsg);
+              }
+              const meta = await metaRes.json();
+              const mime = normalizeMime(meta.mimeType) || '';
+              const size = Number(meta.size || 0);
+              if (size > MAX_IMAGE_BYTES) {
+                row.status = 'SKIPPED';
+                row.notes = `File exceeds 12 MB (${(size / (1024 * 1024)).toFixed(1)} MB).`;
+              } else if (mime && !SUPPORTED_MIME.has(mime)) {
+                row.status = 'SKIPPED';
+                row.notes = `Unsupported MIME type: ${mime}`;
+              } else {
+                const loc = meta.imageMediaMetadata?.location;
+                if (includeGps && loc && typeof loc.latitude === 'number' && typeof loc.longitude === 'number') {
+                  row.lat = String(roundCoord(loc.latitude));
+                  row.lng = String(roundCoord(loc.longitude));
+                }
+
+                // 2. Download raw image bytes via Drive API v3 alt=media
+                const mediaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(row.fileId)}?alt=media&supportsAllDrives=true${keyParam}`;
+                const mediaRes = await fetch(mediaUrl, { mode: 'cors', credentials: 'omit', headers: authHeaders });
+                if (!mediaRes.ok) throw new Error(`Drive media HTTP ${mediaRes.status}`);
+                const bytes = new Uint8Array(await mediaRes.arrayBuffer());
+                const finalMime = mime || sniffMime(bytes);
+                if (!SUPPORTED_MIME.has(finalMime)) {
+                  row.status = 'SKIPPED';
+                  row.notes = `Unsupported MIME type: ${finalMime}`;
+                } else {
+                  // Show the freshly downloaded image directly inside the table/lightbox!
+                  if (row.blobPreviewUrl) URL.revokeObjectURL(row.blobPreviewUrl);
+                  row.blobPreviewUrl = URL.createObjectURL(new Blob([bytes], { type: finalMime }));
+                  row.previewUrl = row.blobPreviewUrl;
+
+                  // 3. Fallback: parse JPEG EXIF GPS from raw bytes if Drive metadata had none
+                  if (includeGps && !row.lat && finalMime === 'image/jpeg') {
+                    const gps = parseJpegExifGps(bytes);
+                    if (gps) {
+                      row.lat = String(roundCoord(gps.lat));
+                      row.lng = String(roundCoord(gps.lng));
+                    }
+                  }
+
+                  // 4. Gemini Vision extraction
+                  const extracted = await callGeminiBrowser(bytes, finalMime, apiKey, model);
+                  row.name = extracted.full_name || '';
+                  row.nationalId = extracted.national_id || '';
+                  row.dob = extracted.date_of_birth || '';
+                  const notes = [];
+                  if (extracted.confidence_note) notes.push(extracted.confidence_note);
+                  if (includeGps && !row.lat) notes.push('No EXIF GPS found.');
+                  row.notes = notes.join(' | ');
+                  row.status = 'DONE';
+                }
+              }
+            }
+          } catch (err) {
+            row.status = 'ERROR';
+            row.notes = String(err?.message || err).slice(0, 380);
+          }
+
+          refreshStats();
+          renderResults();
+        }
+      }
+
+      await Promise.all(Array.from({ length: concurrency }, worker));
+      state.running = false;
+      state.pauseRequested = false;
+      setRunningButtons(false);
+      refreshView();
+    }
+
     // --- Rendering ---
     function refreshView() {
       const rows = activeRows();
       $('resultsCard').classList.toggle('hidden', rows.length === 0);
-      $('progressSection').classList.toggle('hidden', state.mode !== 'photos');
+      $('progressSection').classList.toggle('hidden', rows.length === 0);
       $('viewTableBtn').classList.toggle('btn-primary', state.view === 'table');
       $('viewGalleryBtn').classList.toggle('btn-primary', state.view === 'gallery');
       $('tableWrap').classList.toggle('hidden', state.view !== 'table');
@@ -832,23 +1025,30 @@
       if (idx < 0 || idx >= rows.length) return;
       lbIndex = idx;
       const r = rows[idx];
-      $('lbMeta').innerHTML = `<strong>#${r.index}</strong> · ${esc(r.name || '(no name)')} · ID: <span class="mono">${esc(r.nationalId || '—')}</span> · DOB: <span class="mono">${esc(r.dob || '—')}</span>`;
+      const gpsText = (r.lat !== '' && r.lng !== '') ? ` · GPS: <span class="mono">${esc(r.lat)}, ${esc(r.lng)}</span>` : '';
+      $('lbMeta').innerHTML = `<strong>#${r.index}</strong> · ${esc(r.name || '(no name)')} · ID: <span class="mono">${esc(r.nationalId || '—')}</span> · DOB: <span class="mono">${esc(r.dob || '—')}</span>${gpsText}`;
       const body = $('lbBody');
       const openLink = $('lbOpenLink');
       body.innerHTML = '';
 
-      if (r.file) {
-        if (r.file.type === 'application/pdf') {
+      if (r.file || r.blobPreviewUrl) {
+        const srcUrl = r.blobPreviewUrl || r.previewUrl;
+        if (r.file && r.file.type === 'application/pdf') {
           const iframe = document.createElement('iframe');
-          iframe.src = r.previewUrl;
+          iframe.src = srcUrl;
           body.appendChild(iframe);
         } else {
           const img = document.createElement('img');
-          img.src = r.previewUrl;
+          img.src = srcUrl;
           img.alt = r.source;
           body.appendChild(img);
         }
-        openLink.classList.add('hidden');
+        if (r.fileId) {
+          openLink.href = `https://drive.google.com/file/d/${encodeURIComponent(r.fileId)}/view`;
+          openLink.classList.remove('hidden');
+        } else {
+          openLink.classList.add('hidden');
+        }
       } else if (r.fileId) {
         const img = document.createElement('img');
         img.src = `https://drive.google.com/thumbnail?id=${encodeURIComponent(r.fileId)}&sz=w1600`;
